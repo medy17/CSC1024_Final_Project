@@ -10,15 +10,32 @@ python main.py
 
 Requires Python 3.8+ and uses only the standard library.
 
+## Project structure
+
+```
+main.py                  entry point: main menu loop
+playlist_manager/
+    config.py            file locations and limits
+    display.py           headings, messages, formatted tables
+    inputs.py            validated user input (every prompt goes through here)
+    storage.py           reading/writing the CSV text files
+    library.py           song/playlist lookups and listings
+    songs.py             add / update / delete songs, log listening activity
+    playlists.py         add playlist, display playlist, view all songs
+    summary.py           build, show and export the listening summary
+data/                    persistent data (CSV text files)
+exports/                 exported summaries (created on first export)
+```
+
 ## Data files
 
 All data is stored as CSV-formatted plain text (header row + one record per line):
 
-| File            | Fields                                          |
-|-----------------|-------------------------------------------------|
-| `songs.txt`     | song_id, title, artist, genre, playlist_id      |
-| `playlists.txt` | playlist_id, name, mood                         |
-| `listening.txt` | song_id, play_count, rating (0 = not yet rated) |
+| File                 | Fields                                          |
+|----------------------|-------------------------------------------------|
+| `data/songs.txt`     | song_id, title, artist, genre, playlist_id      |
+| `data/playlists.txt` | playlist_id, name, mood                         |
+| `data/listening.txt` | song_id, play_count, rating (0 = not yet rated) |
 
 Missing files are recreated automatically; malformed lines are reported and skipped on startup.
 
@@ -30,7 +47,7 @@ Missing files are recreated automatically; malformed lines are reported and skip
 4. Log listening activity (adds plays, sets a 1-5 rating)
 5. Display playlist (sorted by title)
 6. Generate listening summary
-7. Export summary to file
+7. Export summary to file (saved in `exports/`)
 8. Add a new playlist
 9. View all songs
 0. Exit
