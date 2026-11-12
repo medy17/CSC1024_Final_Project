@@ -4,3 +4,5 @@ __pycache__/
 .idea/
 .venv/
 exports/
+# App data (created automatically on first run)
+data/

@@ -7,6 +7,7 @@ import os
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 DATA_DIR = os.path.join(BASE_DIR, "data")        # persistent CSV text files
+BACKUP_DIR = os.path.join(DATA_DIR, "backups")   # copies made before repairs
 EXPORT_DIR = os.path.join(BASE_DIR, "exports")   # exported summaries
 
 SONGS_FILE = os.path.join(DATA_DIR, "songs.txt")

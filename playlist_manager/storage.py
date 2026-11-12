@@ -1,5 +1,5 @@
 """
-Reading and writing the data files.
+Low-level file handling for the data files.
 
 All data is stored in plain text files using CSV format (comma-separated
 values with a header row). CSV was chosen because it is human-readable,
@@ -10,50 +10,60 @@ module correctly handles values that contain commas or quotes
     data/songs.txt      -> song_id, title, artist, genre, playlist_id
     data/playlists.txt  -> playlist_id, name, mood
     data/listening.txt  -> song_id, play_count, rating   (0 = not rated yet)
+
+Checking the *contents* of these files is the job of integrity.py.
 """
 
 import csv
 import os
-import sys
+import shutil
+from datetime import datetime
 
-from .config import (LISTENING_FIELDS, LISTENING_FILE, MAX_RATING,
+from .config import (BACKUP_DIR, DATA_DIR, LISTENING_FIELDS, LISTENING_FILE,
                      PLAYLIST_FIELDS, PLAYLISTS_FILE, SONG_FIELDS, SONGS_FILE)
-from .display import print_error, print_header
-from .inputs import is_valid_id
+from .display import print_error
+
+# Every data file together with the columns it must contain.
+DATA_FILES = [(PLAYLISTS_FILE, PLAYLIST_FIELDS),
+              (SONGS_FILE, SONG_FIELDS),
+              (LISTENING_FILE, LISTENING_FIELDS)]
 
 
-def read_csv_file(path, fields, warnings):
+def ensure_data_files():
     """
-    Read a CSV text file and return a list of dictionaries.
-    - A missing file (or data folder) is created with just the header row.
-    - Blank lines are ignored; malformed lines are skipped with a warning.
-    """
-    file_name = os.path.basename(path)
-    if not os.path.exists(path):
-        warnings.append(f"{file_name} not found - a new empty file was created.")
-        write_csv_file(path, fields, [])
-        return []
+    Create the data folder and any data file that does not exist yet
+    (containing only its header row). Files are opened in exclusive-create
+    mode ("x"), so an existing file can never be overwritten here.
 
-    records = []
-    try:
-        with open(path, "r", newline="", encoding="utf-8-sig") as file:
-            for line_number, row in enumerate(csv.reader(file), start=1):
-                if not row or all(not cell.strip() for cell in row):
-                    continue  # skip blank lines
-                cells = [cell.strip() for cell in row]
-                if line_number == 1 and [c.lower() for c in cells] == fields:
-                    continue  # skip header row
-                if len(cells) != len(fields):
-                    warnings.append(f"{file_name} line {line_number}: expected "
-                                    f"{len(fields)} values but found {len(cells)} "
-                                    "- line skipped.")
-                    continue
-                records.append(dict(zip(fields, cells)))
-    except (OSError, UnicodeDecodeError, csv.Error) as error:
-        warnings.append(f"Could not read {file_name} ({error}). "
-                        "Starting with no data from this file.")
-        return []
-    return records
+    Returns the names of the files that were created.
+    Raises OSError if the folder or a file cannot be created.
+    """
+    os.makedirs(DATA_DIR, exist_ok=True)
+    created = []
+    for path, fields in DATA_FILES:
+        try:
+            with open(path, "x", newline="", encoding="utf-8") as file:
+                csv.writer(file).writerow(fields)
+            created.append(os.path.basename(path))
+        except FileExistsError:
+            pass  # already there: leave it exactly as it is
+    return created
+
+
+def read_rows(path):
+    """
+    Read a CSV file and return a list of (line_number, cells) pairs.
+    Blank lines are left out and every cell has its spaces trimmed.
+    Raises OSError, UnicodeDecodeError or csv.Error if the file is unreadable.
+    """
+    rows = []
+    # "utf-8-sig" also accepts files saved by Excel/Notepad with a BOM.
+    with open(path, "r", newline="", encoding="utf-8-sig") as file:
+        for line_number, row in enumerate(csv.reader(file), start=1):
+            cells = [cell.strip() for cell in row]
+            if any(cells):
+                rows.append((line_number, cells))
+    return rows
 
 
 def write_csv_file(path, fields, records):
@@ -77,107 +87,35 @@ def write_csv_file(path, fields, records):
         return False
 
 
-def parse_int(value, low, high):
-    """Convert text to an int within [low, high]; return None if invalid."""
-    try:
-        number = int(value)
-    except ValueError:
-        return None
-    return number if low <= number <= high else None
-
-
-def load_data():
-    """
-    Load all three files into memory and check them for consistency.
-
-    Returns a dictionary:
-        data["playlists"] -> {playlist_id: {playlist_id, name, mood}}
-        data["songs"]     -> {song_id: {song_id, title, artist, genre, playlist_id}}
-        data["listening"] -> {song_id: {song_id, play_count, rating}}
-    """
-    warnings = []
-    data = {"playlists": {}, "songs": {}, "listening": {}}
-
-    # ---- Playlists ----
-    for row in read_csv_file(PLAYLISTS_FILE, PLAYLIST_FIELDS, warnings):
-        playlist_id = row["playlist_id"].upper()
-        if not is_valid_id(playlist_id) or not row["name"]:
-            warnings.append(f"playlists.txt: invalid playlist '{playlist_id}' skipped.")
-        elif playlist_id in data["playlists"]:
-            warnings.append(f"playlists.txt: duplicate ID '{playlist_id}' skipped.")
-        else:
-            data["playlists"][playlist_id] = {
-                "playlist_id": playlist_id,
-                "name": row["name"],
-                "mood": row["mood"] or "Unspecified",
-            }
-
-    # ---- Songs ----
-    for row in read_csv_file(SONGS_FILE, SONG_FIELDS, warnings):
-        song_id = row["song_id"].upper()
-        if not is_valid_id(song_id) or not row["title"] or not row["artist"]:
-            warnings.append(f"songs.txt: invalid song '{song_id}' skipped.")
-            continue
-        if song_id in data["songs"]:
-            warnings.append(f"songs.txt: duplicate ID '{song_id}' skipped.")
-            continue
-        playlist_id = row["playlist_id"].upper()
-        if playlist_id not in data["playlists"]:
-            warnings.append(f"songs.txt: song '{song_id}' refers to unknown "
-                            f"playlist '{playlist_id}'. Use 'Update song "
-                            "details' to move it.")
-        data["songs"][song_id] = {
-            "song_id": song_id,
-            "title": row["title"],
-            "artist": row["artist"],
-            "genre": row["genre"] or "Unknown",
-            "playlist_id": playlist_id,
-        }
-
-    # ---- Listening records ----
-    for row in read_csv_file(LISTENING_FILE, LISTENING_FIELDS, warnings):
-        song_id = row["song_id"].upper()
-        if song_id not in data["songs"]:
-            warnings.append(f"listening.txt: record for unknown song "
-                            f"'{song_id}' removed.")
-            continue
-        if song_id in data["listening"]:
-            warnings.append(f"listening.txt: duplicate record for '{song_id}' skipped.")
-            continue
-        play_count = parse_int(row["play_count"], 0, sys.maxsize)
-        rating = parse_int(row["rating"], 0, MAX_RATING)
-        if play_count is None or rating is None:
-            warnings.append(f"listening.txt: invalid numbers for '{song_id}' "
-                            "reset to 0.")
-        data["listening"][song_id] = {
-            "song_id": song_id,
-            "play_count": play_count or 0,
-            "rating": rating or 0,
-        }
-
-    # Every song must have a listening record (default 0 plays, 0 rating).
-    for song_id in data["songs"]:
-        if song_id not in data["listening"]:
-            data["listening"][song_id] = {"song_id": song_id,
-                                          "play_count": 0, "rating": 0}
-
-    if warnings:
-        print_header("Data file notices")
-        for warning in warnings:
-            print_error(warning)
-    return data
-
-
 def save_data(data):
+    """Save all in-memory data back to the three files. Returns True on success."""
+    collections = {PLAYLISTS_FILE: "playlists", SONGS_FILE: "songs",
+                   LISTENING_FILE: "listening"}
+    for path, fields in DATA_FILES:
+        if not write_csv_file(path, fields, data[collections[path]].values()):
+            print_error("Your latest change could not be written to disk. It is "
+                        "kept for now and will be saved with your next change.")
+            return False
+    return True
+
+
+def backup_data_files():
     """
-    Save all data back to the text files. If saving fails the in-memory
-    data is reloaded from disk so the program never shows unsaved changes
-    as if they were stored. Returns True on success.
+    Copy the current data files into a new time-stamped folder inside
+    data/backups/. Returns the backup folder path, or None if it failed.
     """
-    saved = (write_csv_file(PLAYLISTS_FILE, PLAYLIST_FIELDS, data["playlists"].values())
-             and write_csv_file(SONGS_FILE, SONG_FIELDS, data["songs"].values())
-             and write_csv_file(LISTENING_FILE, LISTENING_FIELDS, data["listening"].values()))
-    if not saved:
-        print_error("Your changes could not be saved. Reloading the last saved data.")
-        data.update(load_data())
-    return saved
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    folder = os.path.join(BACKUP_DIR, stamp)
+    suffix = 1
+    while os.path.exists(folder):          # two backups in the same second
+        suffix += 1
+        folder = os.path.join(BACKUP_DIR, f"{stamp}-{suffix}")
+    try:
+        os.makedirs(folder)
+        for path, _ in DATA_FILES:
+            if os.path.exists(path):
+                shutil.copy2(path, folder)
+    except OSError as error:
+        print_error(f"Could not create a backup: {error}")
+        return None
+    return folder
