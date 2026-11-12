@@ -245,14 +245,18 @@ def ask_repair_choice(startup):
 def run_integrity_check(startup=False):
     """
     Create any missing files, scan everything and handle what was found.
-    Returns the checked data, or None if the files were left unrepaired
-    (or could not be prepared), in which case they have not been changed.
+    Returns (data, needs_review):
+      data         -- the checked data, or None if the files were left
+                      unrepaired (or could not be prepared); in that case
+                      the files have not been changed.
+      needs_review -- True if anything was printed that the user should read
+                      before the screen is cleared (notices, problems, repairs).
     """
     try:
         created = ensure_data_files()
     except OSError as error:
         print_error(f"The data folder or files could not be created: {error}")
-        return None
+        return None, True
     if created:
         print_info(f"Created new data file(s): {', '.join(created)}")
 
@@ -266,7 +270,7 @@ def run_integrity_check(startup=False):
     if not report.problems:
         print_success(f"Integrity check passed: {len(data['songs'])} songs, "
                       f"{len(data['playlists'])} playlists loaded.")
-        return data
+        return data, bool(created or report.notices)
 
     print_header("Data integrity check - problems found")
     for location, description, repair in report.problems:
@@ -283,25 +287,25 @@ def run_integrity_check(startup=False):
         print()
         repair = False
     if not repair:
-        return None
+        return None, True
 
     backup_folder = backup_data_files()
     if backup_folder is None:
         print_error("Because the backup failed, the files were not repaired.")
-        return None
+        return None, True
     if not save_data(data):
         print_error(f"Repair could not be saved. Your original files are in {backup_folder}")
-        return None
+        return None, True
     print_success(f"Backup saved to {backup_folder}")
     print_success("Data files repaired.")
-    return data
+    return data, True
 
 
 def check_data_integrity(data):
     """Menu option: re-read the files from disk and check them again."""
     print_header("Check data integrity")
     print_info("Re-reading and checking the data files...\n")
-    checked = run_integrity_check(startup=False)
+    checked, _ = run_integrity_check(startup=False)
     if checked is None:
         raise CancelOperation
     data.clear()

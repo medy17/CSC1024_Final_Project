@@ -17,7 +17,8 @@ Run with:  python main.py
 
 import sys
 
-from playlist_manager.display import pause, print_error, print_header, print_info
+from playlist_manager.display import (clear_screen, pause, print_error, print_header,
+                                      print_info, print_success)
 from playlist_manager.inputs import CancelOperation
 from playlist_manager.integrity import check_data_integrity, run_integrity_check
 from playlist_manager.playlists import add_playlist, display_playlist, view_all_songs
@@ -39,13 +40,23 @@ MENU_OPTIONS = {
 }
 
 
-def show_menu(data):
+def show_menu(data, status=None):
+    """
+    Clear the screen and draw the main menu. `status` is an optional
+    (print_function, message) pair shown under the menu, e.g. an error
+    about the previous choice, so it is not lost when the screen clears.
+    """
+    clear_screen()
     print_header("Music Playlist Manager - Main Menu")
     print_info(f"{len(data['songs'])} songs | {len(data['playlists'])} playlists\n")
     for key, (label, _) in MENU_OPTIONS.items():
         print_info(f"{key:>2}. {label}")
     print_info(" 0. Exit")
     print()
+    if status:
+        show, message = status
+        show(message)
+        print()
 
 
 def main():
@@ -53,17 +64,23 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
 
+    clear_screen()
     print_header("Welcome to the Music Playlist Manager")
     # Create missing data files, then check every file for corruption
     # before anything is used. None means the user chose not to repair.
-    data = run_integrity_check(startup=True)
+    data, needs_review = run_integrity_check(startup=True)
     if data is None:
         print_info("No data files were changed. Fix or remove the damaged files "
                    "in the 'data' folder, then run the program again.")
         return
+    if needs_review:
+        pause("Press Enter to continue to the main menu...")
 
+    status = (print_success, f"Data loaded and checked: {len(data['songs'])} songs, "
+                             f"{len(data['playlists'])} playlists.")
     while True:
-        show_menu(data)
+        show_menu(data, status)
+        status = None
         try:
             choice = input("  Select an option (0-10): ").strip()
         except (EOFError, KeyboardInterrupt):
@@ -74,10 +91,11 @@ def main():
             break
         if choice not in MENU_OPTIONS:
             shown = f"'{choice}' is not a valid option." if choice else "No option entered."
-            print_error(f"{shown} Please enter a number from 0 to 10.")
+            status = (print_error, f"{shown} Please enter a number from 0 to 10.")
             continue
 
         _, action = MENU_OPTIONS[choice]
+        clear_screen()  # each feature gets its own fresh screen
         try:
             action(data)
         except (CancelOperation, KeyboardInterrupt):
@@ -91,6 +109,7 @@ def main():
             print_error("Your saved data has not been affected.")
         pause()
 
+    clear_screen()
     print()
     print_info("All changes are saved. Thanks for listening - goodbye!")
 

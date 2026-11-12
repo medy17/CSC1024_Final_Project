@@ -28,6 +28,11 @@ MIN_RATING, MAX_RATING = 1, 5
 CANCEL_WORD = "cancel"      # typing this at any prompt aborts the operation
 LINE_WIDTH = 72             # width of headings and separator lines
 
+# Redraw each screen in place instead of letting output scroll. This only
+# happens in a real terminal; IDLE, IDE run windows and piped input/output
+# automatically fall back to normal scrolling output.
+CLEAR_SCREEN = True
+
 # Characters and names that are not allowed in Windows/Linux file names.
 INVALID_FILENAME_CHARS = set('<>:"/\\|?*')
 RESERVED_FILENAMES = {"CON", "PRN", "AUX", "NUL",

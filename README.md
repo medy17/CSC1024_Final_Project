@@ -10,6 +10,10 @@ python main.py
 
 Requires Python 3.8+ and uses only the standard library.
 
+In a real terminal each screen is redrawn in place instead of scrolling. In IDLE, an IDE run
+window, or with piped input the program falls back to normal scrolling output automatically.
+Set `CLEAR_SCREEN = False` in `playlist_manager/config.py` to always scroll.
+
 ## Project structure
 
 ```
