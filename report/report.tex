@@ -1,0 +1,1040 @@
+% =====================================================================
+%  CSC1024 Programming Principles - Final Project Report
+%  Music Playlist Manager
+%  Build:  pdflatex report.tex  (run twice so the contents page fills in)
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,shapes.misc,arrows.meta,positioning,calc,fit,backgrounds}
+\usepackage[hidelinks]{hyperref}
+
+% ---------------------------------------------------------------------
+%  Look and feel
+% ---------------------------------------------------------------------
+\definecolor{accent}{HTML}{1F4E79}
+\definecolor{codebg}{HTML}{F6F8FA}
+\definecolor{codekw}{HTML}{0B5394}
+\definecolor{codestr}{HTML}{38761D}
+\definecolor{codecom}{HTML}{6A737D}
+\definecolor{termfill}{HTML}{E2F0D9}
+\definecolor{procfill}{HTML}{DEEBF7}
+\definecolor{iofill}{HTML}{FCE9D9}
+\definecolor{decfill}{HTML}{FFF2CC}
+
+\titleformat{\section}{\Large\bfseries\color{accent}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.8em}{}
+\titlespacing*{\section}{0pt}{1.6em}{0.8em}
+
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+\setlist{itemsep=0.2em, topsep=0.3em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small CSC1024 Final Project}
+\fancyhead[R]{\small Music Playlist Manager}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\captionsetup{font=small, labelfont=bf}
+
+\lstdefinestyle{py}{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{codekw}\bfseries,
+  stringstyle=\color{codestr},
+  commentstyle=\color{codecom}\itshape,
+  backgroundcolor=\color{codebg},
+  frame=single, rulecolor=\color{black!15},
+  framesep=4pt, xleftmargin=6pt, xrightmargin=6pt,
+  showstringspaces=false, columns=fullflexible, keepspaces=true,
+  breaklines=true, tabsize=4
+}
+\lstset{style=py}
+
+% ---------------------------------------------------------------------
+%  Flowchart symbols (standard ANSI/ISO shapes)
+% ---------------------------------------------------------------------
+\tikzset{
+  fc/.style      = {draw=black!75, thick, align=center, font=\small,
+                    execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  term/.style    = {fc, rounded rectangle, minimum width=2.6cm, minimum height=7mm, fill=termfill},
+  proc/.style    = {fc, rectangle, text width=4.2cm, minimum height=8mm, fill=procfill},
+  io/.style      = {fc, trapezium, trapezium left angle=72, trapezium right angle=108,
+                    trapezium stretches body, text width=3.6cm, minimum height=8mm, fill=iofill},
+  dec/.style     = {fc, diamond, aspect=2.3, text width=2.3cm, inner sep=0pt, fill=decfill},
+  predef/.style  = {proc, append after command={
+                      \pgfextra{\draw[thick, draw=black!75]
+                        ([xshift=5pt]\tikzlastnode.north west) -- ([xshift=5pt]\tikzlastnode.south west);
+                      \draw[thick, draw=black!75]
+                        ([xshift=-5pt]\tikzlastnode.north east) -- ([xshift=-5pt]\tikzlastnode.south east);}}},
+  arr/.style     = {-{Stealth[length=2.2mm]}, thick, draw=black!75},
+  yes/.style     = {font=\footnotesize\itshape, inner sep=2pt},
+}
+
+\newcommand{\code}[1]{\texttt{#1}}
+
+% =====================================================================
+\begin{document}
+
+% ---------------------------------------------------------------------
+%  Cover page
+% ---------------------------------------------------------------------
+\begin{titlepage}
+  \centering
+  \vspace*{1cm}
+  {\large Department of Smart Computing and Cyber Resilience\par}
+  {\large Faculty of Engineering and Technology\par}
+  \vspace{1.6cm}
+  {\large CSC1024 Programming Principles\par}
+  {\large Final Project, September 2026 Session\par}
+  \vspace{1.4cm}
+  {\color{accent}\rule{\linewidth}{1pt}\par}
+  \vspace{0.5cm}
+  {\Huge\bfseries Music Playlist Manager\par}
+  \vspace{0.3cm}
+  {\Large Project Report\par}
+  \vspace{0.4cm}
+  {\color{accent}\rule{\linewidth}{1pt}\par}
+  \vspace{1.6cm}
+
+  {\large\bfseries Group Members\par}
+  \vspace{0.4cm}
+  \renewcommand{\arraystretch}{1.5}
+  \begin{tabular}{c p{6.5cm} p{3.5cm}}
+    \toprule
+    \textbf{No.} & \textbf{Name} & \textbf{Student ID} \\
+    \midrule
+    1 & Ahmed Muzaffar Arat (Group Leader) & 26090688 \\
+    2 & Kung Qing Si Yu & [ID] \\
+    3 & Gabriel Yong Jia Xin Su & [ID] \\
+    \bottomrule
+  \end{tabular}
+
+  \vfill
+  {\large Submission date: 27 December 2026\par}
+\end{titlepage}
+
+\begingroup\setlength{\parskip}{0pt}\tableofcontents\endgroup
+\newpage
+
+% =====================================================================
+\section{Introduction}
+% =====================================================================
+
+The Music Playlist Manager is a command-line Python program that stores songs,
+groups them into mood-based playlists, records listening activity and produces a
+personal listening summary. All data is kept in plain text files, so the library
+persists between runs without needing a database.
+
+The program implements every feature required by the project brief:
+
+\begin{itemize}
+  \item add, update and delete songs, with the play count and rating of a new song set to 0;
+  \item log listening activity, adding new plays to the running total and recording a rating from 1 to 5;
+  \item display a playlist as a table sorted alphabetically by title;
+  \item generate a listening summary showing the number of songs per playlist,
+        the most-played song and the genre with the most plays;
+  \item export the summary to a text file;
+  \item exit the program cleanly.
+\end{itemize}
+
+Three further options make the program practical to use from an empty library:
+\textbf{Add a new playlist}, \textbf{View all songs} and \textbf{Check data integrity}.
+The complete main menu is shown below.
+
+\begin{lstlisting}[language={}, backgroundcolor=\color{codebg}]
+========================================================================
+ MUSIC PLAYLIST MANAGER - MAIN MENU
+========================================================================
+  12 songs | 4 playlists
+
+   1. Add a new song
+   2. Update song details
+   3. Delete a song
+   4. Log listening activity
+   5. Display playlist
+   6. Generate listening summary
+   7. Export summary to file
+   8. Add a new playlist
+   9. View all songs
+  10. Check data integrity
+   0. Exit
+
+  Select an option (0-10):
+\end{lstlisting}
+
+\subsection{Running the program}
+
+The program requires Python 3.8 or later and uses only the Python standard library,
+so nothing needs to be installed. It is started from the project folder with:
+
+\begin{lstlisting}[language={}]
+python main.py
+\end{lstlisting}
+
+On the first run the program creates the \code{data} folder and the three data files
+automatically. File paths are built from the location of the source code rather than the
+current working directory, so the program finds its data no matter which folder it is
+launched from.
+
+% =====================================================================
+\section{System Design and Architecture}
+% =====================================================================
+
+\subsection{Overall structure}
+
+The program is split into an entry point, \code{main.py}, and a package of nine modules
+called \code{playlist\_manager}. Each module has one clearly defined job. The menu loop
+never touches files directly, the features never format tables themselves, and every
+prompt in the program goes through a single input module. Figure~\ref{fig:arch} shows how
+the modules depend on each other, and Table~\ref{tab:modules} lists what each one does.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    mod/.style   = {draw=black!70, thick, rounded corners=3pt, minimum height=8mm,
+                    minimum width=2.75cm, font=\small\ttfamily, fill=white},
+    layer/.style = {draw=accent!60, rounded corners=6pt, fill=accent!6, inner sep=7pt},
+    lname/.style = {font=\footnotesize\bfseries, text=accent, anchor=south west},
+    big/.style   = {-{Stealth[length=2.6mm]}, very thick, draw=black!60},
+  ]
+  % Entry point
+  \node[mod] (main) at (0,0) {main.py};
+  % Features
+  \node[mod] (songs)     at (-4.65,-2.0) {songs.py};
+  \node[mod] (playlists) at (-1.55,-2.0) {playlists.py};
+  \node[mod] (summary)   at ( 1.55,-2.0) {summary.py};
+  \node[mod] (integrity) at ( 4.65,-2.0) {integrity.py};
+  % Helpers
+  \node[mod] (inputs)  at (-3.1,-4.0) {inputs.py};
+  \node[mod] (library) at ( 0.0,-4.0) {library.py};
+  \node[mod] (display) at ( 3.1,-4.0) {display.py};
+  % Storage
+  \node[mod] (storage) at (0,-6.0) {storage.py};
+  \node[draw=black!70, thick, cylinder, shape border rotate=90, aspect=0.25,
+        minimum width=2.4cm, minimum height=1.3cm, fill=iofill, align=center,
+        font=\small] (files) at (4.65,-6.0) {\code{data/*.txt}};
+  % Settings
+  \node[mod, minimum width=12.0cm, font=\small] (config) at (0,-7.8)
+        {\code{config.py}: file paths, column names and limits shared by every module};
+
+  \begin{scope}[on background layer]
+    \node[layer, fit=(main)]                       (Lentry) {};
+    \node[layer, fit=(songs)(integrity)]           (Lfeat)  {};
+    \node[layer, fit=(inputs)(display)]            (Lhelp)  {};
+    \node[layer, fit=(storage)]                    (Lstore) {};
+  \end{scope}
+  \node[lname] at (Lentry.north west) {Entry point};
+  \node[lname] at (Lfeat.north west)  {Features};
+  \node[lname] at (Lhelp.north west)  {Shared helpers};
+  \node[lname] at (Lstore.north west) {File handling};
+
+  \draw[big] (Lentry.south) -- (Lfeat.north);
+  \draw[big] (Lfeat.south)  -- (Lhelp.north);
+  \draw[big] (Lfeat.west) -- ++(-0.5,0) |- (Lstore.west);
+  \draw[big, {Stealth[length=2.6mm]}-{Stealth[length=2.6mm]}] (Lstore.east) -- (files.west)
+        node[midway, above, font=\footnotesize] {read / write};
+\end{tikzpicture}
+\caption{Module structure. Arrows point from a layer to the layer it uses.}
+\label{fig:arch}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\ttfamily}l X}
+\toprule
+\normalfont\textbf{Module} & \textbf{Responsibility} \\
+\midrule
+main.py      & Starts the program, runs the start-up integrity check and the main menu loop,
+               and catches any unexpected error so the program never crashes. \\
+config.py    & File paths, column names and limits used everywhere (maximum text length 50,
+               maximum ID length 10, ratings 1--5, at most 10\,000 plays per log). \\
+display.py   & Output helpers: section headings, success and error messages, aligned tables,
+               clearing the screen. \\
+inputs.py    & Every prompt in the program: validated text, whole numbers in a range,
+               yes/no answers, new and existing IDs, playlist and genre selection. \\
+storage.py   & Creating, reading, writing and backing up the three data files. \\
+integrity.py & Checks every line of every data file at start-up and offers to repair problems. \\
+library.py   & Look-ups and listings: songs in a playlist, duplicate detection, song details. \\
+songs.py     & Add, update and delete a song; log listening activity. \\
+playlists.py & Add a playlist, display a playlist, view all songs. \\
+summary.py   & Build, display and export the listening summary. \\
+\bottomrule
+\end{tabularx}
+\caption{Modules and their responsibilities.}
+\label{tab:modules}
+\end{table}
+
+The main menu is driven by a dictionary that maps each menu number to its label and the
+function that handles it. Adding a new menu option only requires one new line here; the
+loop that draws the menu and runs the chosen feature never changes.
+
+\begin{lstlisting}
+# Menu number -> (label shown to the user, function that handles it)
+MENU_OPTIONS = {
+    "1": ("Add a new song", add_song),
+    "2": ("Update song details", update_song),
+    "3": ("Delete a song", delete_song),
+    "4": ("Log listening activity", log_listening),
+    "5": ("Display playlist", display_playlist),
+    "6": ("Generate listening summary", generate_summary),
+    "7": ("Export summary to file", export_summary),
+    "8": ("Add a new playlist", add_playlist),
+    "9": ("View all songs", view_all_songs),
+    "10": ("Check data integrity", check_data_integrity),
+}
+\end{lstlisting}
+
+\subsection{Data files}
+
+All three files live in the \code{data} folder and use CSV format: comma-separated values
+with a header row naming each column. CSV was chosen because the files stay readable in
+any text editor or spreadsheet, and Python's built-in \code{csv} module correctly handles
+values that themselves contain commas or quotation marks, such as the title
+\emph{Hey, Soul Sister}.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\ttfamily}l X >{\ttfamily}l}
+\toprule
+\normalfont\textbf{File} & \textbf{Columns} & \normalfont\textbf{Example row} \\
+\midrule
+songs.txt     & song\_id, title, artist, genre, playlist\_id & S001,Midnight Drive,Nova,Pop,P01 \\
+playlists.txt & playlist\_id, name, mood                    & P01,Night Vibes,Chill \\
+listening.txt & song\_id, play\_count, rating               & S001,8,4 \\
+\bottomrule
+\end{tabularx}
+\caption{The three data files.}
+\end{table}
+
+Every song has exactly one listening record, linked by its Song ID, and belongs to exactly
+one playlist, linked by its Playlist ID. A rating of 0 means the song has not been rated
+yet; once rated, the value is always between 1 and 5. IDs are stored in upper case, so
+\code{s001} and \code{S001} always refer to the same song.
+
+\subsection{In-memory data model}
+
+At start-up the three files are read into one dictionary, \code{data}, with three parts:
+\code{songs}, \code{playlists} and \code{listening}. Each part is itself a dictionary keyed
+by ID, for example \code{data["songs"]["S001"]}. Keying every record by its ID gives
+instant look-ups, makes duplicate IDs impossible, and lets a song's listening record be
+found directly from its Song ID. Every feature function receives this one \code{data}
+dictionary, so all features always work on the same up-to-date information.
+
+\subsection{Data flow}
+
+\begin{enumerate}
+  \item \textbf{Load.} Missing files are created, then every file is read and checked by
+        \code{integrity.py} before any feature can use the data.
+  \item \textbf{Change.} Each menu option collects all of its input first. The \code{data}
+        dictionary is changed only after every prompt has been answered and, for updates
+        and deletions, confirmed.
+  \item \textbf{Save.} After every change, \code{save\_data()} rewrites all three files.
+        Each file is first written to a temporary \code{.tmp} file and then swapped into
+        place, so a crash in the middle of a save cannot leave a half-written file.
+  \item \textbf{Report.} The listening summary is built once as a list of text lines,
+        which is either printed on screen (option 6) or written to
+        \code{exports/summary.txt} (option 7). Both options therefore always show exactly
+        the same figures.
+\end{enumerate}
+
+The save step is implemented by the function below.
+
+\begin{lstlisting}
+def write_csv_file(path, fields, records):
+    """
+    Write records to a CSV text file. Data is first written to a temporary
+    file and then swapped in, so a crash mid-write cannot corrupt the
+    original file. Returns True on success.
+    """
+    temp_path = path + ".tmp"
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(temp_path, "w", newline="", encoding="utf-8") as file:
+            writer = csv.writer(file)
+            writer.writerow(fields)
+            for record in records:
+                writer.writerow([record[field] for field in fields])
+        os.replace(temp_path, path)
+        return True
+    except OSError as error:
+        print_error(f"Could not save {os.path.basename(path)}: {error}")
+        return False
+\end{lstlisting}
+
+% =====================================================================
+\section{Flowcharts}
+% =====================================================================
+
+The flowcharts use the standard symbols: rounded terminators for start and end,
+rectangles for processes, parallelograms for input and output, diamonds for decisions,
+and a rectangle with double side lines for a predefined process (a feature described in
+its own flowchart). Figure~\ref{fig:main} shows the overall program flow.
+Figures~\ref{fig:add} to~\ref{fig:log} show the features that add, change and delete data.
+
+In every feature the user may type \code{cancel} at any prompt. This ends the feature
+straight away with the message ``Operation cancelled. No changes were made.'' and returns
+to the main menu. To keep the diagrams readable, this exit is described here rather than
+drawn at every input.
+
+% ---------------------------- Main flow ------------------------------
+\begin{figure}[p]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=6mm]
+  \node[term] (start) {Start};
+  \node[proc, below=of start]  (create) {Create the data folder and any missing data file};
+  \node[proc, below=of create] (scan)   {Read and check every line of the three data files};
+  \node[dec,  below=of scan]   (prob)   {Problems found?};
+
+  \node[io, right=14mm of prob, text width=3.4cm] (report) {Show each problem and its proposed repair};
+  \node[dec, below=of report, text width=1.9cm]   (fix)    {Repair the files?};
+  \node[term, right=8mm of fix, text width=1.9cm, minimum width=2.2cm] (stop1) {End\\(files unchanged)};
+  \node[proc, below=of fix, text width=3.4cm]     (backup) {Back up the files to \code{data/backups}, then repair};
+
+  \node[io] (menu) at (prob |- backup) {Display main menu};
+  \node[io,  below=of menu]   (choice) {Read the user's choice};
+  \node[dec, below=of choice] (valid)  {Valid option?};
+  \node[dec, below=of valid]  (zero)   {Choice is 0?};
+  \node[predef, below=of zero] (run)   {Run the selected feature\\(options 1--10)};
+  \node[dec, below=of run]    (cancel) {Cancelled or error?};
+  \node[io,  below=of cancel] (pause)  {Wait for Enter};
+
+  \node[io, left=12mm of valid, text width=2.6cm] (err) {Show error message};
+  \node[io, right=14mm of zero, text width=3.0cm] (bye) {Show goodbye message};
+  \node[term, below=of bye] (stop2) {End};
+  \node[io, right=14mm of cancel, text width=3.0cm] (msg) {Show ``no changes were made''};
+
+  \coordinate (lx) at ($(err.west)+(-7mm,0)$);
+
+  \draw[arr] (start) -- (create);
+  \draw[arr] (create) -- (scan);
+  \draw[arr] (scan) -- (prob);
+  \draw[arr] (prob) -- node[yes, above] {Yes} (report);
+  \draw[arr] (report) -- (fix);
+  \draw[arr] (fix) -- node[yes, above] {No} (stop1);
+  \draw[arr] (fix) -- node[yes, right] {Yes} (backup);
+  \draw[arr] (backup) -- (menu);
+  \draw[arr] (prob) -- node[yes, right] {No} (menu);
+  \draw[arr] (menu) -- (choice);
+  \draw[arr] (choice) -- (valid);
+  \draw[arr] (valid) -- node[yes, above] {No} (err);
+  \draw[arr] (valid) -- node[yes, right] {Yes} (zero);
+  \draw[arr] (zero) -- node[yes, above] {Yes} (bye);
+  \draw[arr] (bye) -- (stop2);
+  \draw[arr] (zero) -- node[yes, right] {No} (run);
+  \draw[arr] (run) -- (cancel);
+  \draw[arr] (cancel) -- node[yes, above] {Yes} (msg);
+  \draw[arr] (msg) |- (pause);
+  \draw[arr] (cancel) -- node[yes, right] {No} (pause);
+  \draw[arr] (pause.west) -| (lx |- menu.west) -- (menu.west);
+  \draw[arr] (err.west) -- (lx |- err.west);
+\end{tikzpicture}}
+\caption{Overall program flow: start-up integrity check and main menu loop.}
+\label{fig:main}
+\end{figure}
+
+% ---------------------------- Add song -------------------------------
+\begin{figure}[p]
+\centering
+\resizebox{!}{0.84\textheight}{%
+\begin{tikzpicture}[node distance=6mm]
+  \node[term] (s) {Add a new song};
+  \node[dec, below=of s] (any) {Any playlists exist?};
+  \node[io, right=12mm of any, text width=3.0cm] (none) {Show ``add a playlist first''};
+  \node[term, below=of none] (r0) {Return to menu};
+
+  \node[io,  below=of any] (id)  {Enter new Song ID};
+  \node[dec, below=of id]  (vid) {Valid and not in use?};
+  \node[io, left=12mm of vid, text width=2.6cm] (e1) {Show error message};
+
+  \node[io,  below=of vid] (ta)  {Enter title and artist};
+  \node[dec, below=of ta]  (dup) {Same title and artist stored?};
+  \node[dec, right=12mm of dup, text width=1.7cm] (anyway) {Add it anyway?};
+  \node[term, right=8mm of anyway, text width=1.8cm, minimum width=2.1cm] (r1) {Return\\(cancelled)};
+
+  \node[io,  below=of dup] (genre) {Enter genre};
+  \node[io,  below=of genre] (pl)  {Enter Playlist ID};
+  \node[dec, below=of pl]  (vpl) {Playlist exists?};
+  \node[io, left=12mm of vpl, text width=2.6cm] (e2) {Show error message};
+
+  \node[proc, below=of vpl]    (create) {Create the song record and its listening record (0 plays, rating 0)};
+  \node[proc, below=of create] (save)   {Save all three data files};
+  \node[io,   below=of save]   (ok)     {Show success message};
+  \node[term, below=of ok]     (r)      {Return to menu};
+
+  \draw[arr] (s) -- (any);
+  \draw[arr] (any) -- node[yes, above] {No} (none);
+  \draw[arr] (none) -- (r0);
+  \draw[arr] (any) -- node[yes, right] {Yes} (id);
+  \draw[arr] (id) -- (vid);
+  \draw[arr] (vid) -- node[yes, above] {No} (e1);
+  \draw[arr] (e1.north) |- (id.west);
+  \draw[arr] (vid) -- node[yes, right] {Yes} (ta);
+  \draw[arr] (ta) -- (dup);
+  \draw[arr] (dup) -- node[yes, above] {Yes} (anyway);
+  \draw[arr] (anyway) -- node[yes, above] {No} (r1);
+  \draw[arr] (anyway.south) |- node[yes, pos=0.25, right] {Yes} (genre.east);
+  \draw[arr] (dup) -- node[yes, right] {No} (genre);
+  \draw[arr] (genre) -- (pl);
+  \draw[arr] (pl) -- (vpl);
+  \draw[arr] (vpl) -- node[yes, above] {No} (e2);
+  \draw[arr] (e2.north) |- (pl.west);
+  \draw[arr] (vpl) -- node[yes, right] {Yes} (create);
+  \draw[arr] (create) -- (save);
+  \draw[arr] (save) -- (ok);
+  \draw[arr] (ok) -- (r);
+\end{tikzpicture}}
+\caption{Add a new song. The title, artist and genre must each be 1--50 printable characters.}
+\label{fig:add}
+\end{figure}
+
+% ---------------------------- Update song ----------------------------
+\begin{figure}[p]
+\centering
+\resizebox{!}{0.9\textheight}{%
+\begin{tikzpicture}[node distance=6mm]
+  \node[term] (s) {Update song details};
+  \node[dec, below=of s] (any) {Any songs stored?};
+  \node[io, right=12mm of any, text width=3.0cm] (none) {Show ``no songs to update''};
+  \node[term, below=of none] (r0) {Return to menu};
+
+  \node[io,  below=of any] (id) {Enter Song ID\\(\code{?} lists all songs)};
+  \node[dec, below=of id]  (ex) {Song exists?};
+  \node[io, left=12mm of ex, text width=2.6cm] (e1) {Show error message};
+
+  \node[io,  below=of ex]   (show) {Show the song's current details};
+  \node[io,  below=of show] (new)  {Enter new title, artist, genre and playlist (Enter keeps each value)};
+  \node[dec, below=of new]  (chg)  {Anything changed?};
+  \node[io, right=12mm of chg, text width=3.0cm] (nochg) {Show ``no changes were made''};
+  \node[term, below=of nochg] (r1) {Return to menu};
+
+  \node[io,  below=of chg]  (list) {Show each change (old $\rightarrow$ new)};
+  \node[dec, below=of list] (conf) {Save these changes?};
+  \node[io, right=12mm of conf, text width=3.0cm] (cx) {Show ``operation cancelled''};
+  \node[term, below=of cx] (r2) {Return to menu};
+
+  \node[proc, below=of conf]  (apply) {Apply the changes to the song record};
+  \node[proc, below=of apply] (save)  {Save all three data files};
+  \node[io,   below=of save]  (ok)    {Show success message};
+  \node[term, below=of ok]    (r)     {Return to menu};
+
+  \draw[arr] (s) -- (any);
+  \draw[arr] (any) -- node[yes, above] {No} (none);
+  \draw[arr] (none) -- (r0);
+  \draw[arr] (any) -- node[yes, right] {Yes} (id);
+  \draw[arr] (id) -- (ex);
+  \draw[arr] (ex) -- node[yes, above] {No} (e1);
+  \draw[arr] (e1.north) |- (id.west);
+  \draw[arr] (ex) -- node[yes, right] {Yes} (show);
+  \draw[arr] (show) -- (new);
+  \draw[arr] (new) -- (chg);
+  \draw[arr] (chg) -- node[yes, above] {No} (nochg);
+  \draw[arr] (nochg) -- (r1);
+  \draw[arr] (chg) -- node[yes, right] {Yes} (list);
+  \draw[arr] (list) -- (conf);
+  \draw[arr] (conf) -- node[yes, above] {No} (cx);
+  \draw[arr] (cx) -- (r2);
+  \draw[arr] (conf) -- node[yes, right] {Yes} (apply);
+  \draw[arr] (apply) -- (save);
+  \draw[arr] (save) -- (ok);
+  \draw[arr] (ok) -- (r);
+\end{tikzpicture}}
+\caption{Update song details. Each new value is validated in the same way as when adding a song.}
+\label{fig:update}
+\end{figure}
+
+% ---------------------------- Delete song ----------------------------
+\begin{figure}[p]
+\centering
+\resizebox{!}{0.78\textheight}{%
+\begin{tikzpicture}[node distance=6mm]
+  \node[term] (s) {Delete a song};
+  \node[dec, below=of s] (any) {Any songs stored?};
+  \node[io, right=12mm of any, text width=3.0cm] (none) {Show ``no songs to delete''};
+  \node[term, below=of none] (r0) {Return to menu};
+
+  \node[io,  below=of any] (id) {Enter Song ID\\(\code{?} lists all songs)};
+  \node[dec, below=of id]  (ex) {Song exists?};
+  \node[io, left=12mm of ex, text width=2.6cm] (e1) {Show error message};
+
+  \node[io,  below=of ex]   (show) {Show the song's details};
+  \node[dec, below=of show] (conf) {Confirm delete (y/n)?};
+  \node[io, right=12mm of conf, text width=3.0cm] (cx) {Show ``operation cancelled''};
+  \node[term, below=of cx] (r1) {Return to menu};
+
+  \node[proc, below=of conf] (del)  {Remove the song and its listening record};
+  \node[proc, below=of del]  (save) {Save all three data files};
+  \node[io,   below=of save] (ok)   {Show success message};
+  \node[term, below=of ok]   (r)    {Return to menu};
+
+  \draw[arr] (s) -- (any);
+  \draw[arr] (any) -- node[yes, above] {No} (none);
+  \draw[arr] (none) -- (r0);
+  \draw[arr] (any) -- node[yes, right] {Yes} (id);
+  \draw[arr] (id) -- (ex);
+  \draw[arr] (ex) -- node[yes, above] {No} (e1);
+  \draw[arr] (e1.north) |- (id.west);
+  \draw[arr] (ex) -- node[yes, right] {Yes} (show);
+  \draw[arr] (show) -- (conf);
+  \draw[arr] (conf) -- node[yes, above] {No} (cx);
+  \draw[arr] (cx) -- (r1);
+  \draw[arr] (conf) -- node[yes, right] {Yes} (del);
+  \draw[arr] (del) -- (save);
+  \draw[arr] (save) -- (ok);
+  \draw[arr] (ok) -- (r);
+\end{tikzpicture}}
+\caption{Delete a song. Any answer other than y, yes, n or no is rejected and the question is asked again.}
+\label{fig:delete}
+\end{figure}
+
+% ---------------------------- Log listening --------------------------
+\begin{figure}[p]
+\centering
+\resizebox{!}{0.9\textheight}{%
+\begin{tikzpicture}[node distance=6mm]
+  \node[term] (s) {Log listening activity};
+  \node[dec, below=of s] (any) {Any songs stored?};
+  \node[io, right=12mm of any, text width=3.0cm] (none) {Show ``add a song first''};
+  \node[term, below=of none] (r0) {Return to menu};
+
+  \node[io,  below=of any] (id) {Enter Song ID\\(\code{?} lists all songs)};
+  \node[dec, below=of id]  (ex) {Song exists?};
+  \node[io, left=12mm of ex, text width=2.6cm] (e1) {Show error message};
+
+  \node[io,  below=of ex]    (show)  {Show current play count and rating};
+  \node[io,  below=of show]  (plays) {Enter number of new plays};
+  \node[dec, below=of plays] (vp)    {Whole number from 1 to 10\,000?};
+  \node[io, left=12mm of vp, text width=2.6cm] (e2) {Show error message};
+
+  \node[io,  below=of vp]   (rate) {Enter rating};
+  \node[dec, below=of rate] (vr)   {Whole number from 1 to 5?};
+  \node[io, left=12mm of vr, text width=2.6cm] (e3) {Show error message};
+
+  \node[proc, below=of vr]  (upd)  {play count = old count + new plays\\rating = new rating};
+  \node[proc, below=of upd] (save) {Save all three data files};
+  \node[io,   below=of save] (ok)  {Show old and new play count};
+  \node[term, below=of ok]  (r)    {Return to menu};
+
+  \draw[arr] (s) -- (any);
+  \draw[arr] (any) -- node[yes, above] {No} (none);
+  \draw[arr] (none) -- (r0);
+  \draw[arr] (any) -- node[yes, right] {Yes} (id);
+  \draw[arr] (id) -- (ex);
+  \draw[arr] (ex) -- node[yes, above] {No} (e1);
+  \draw[arr] (e1.north) |- (id.west);
+  \draw[arr] (ex) -- node[yes, right] {Yes} (show);
+  \draw[arr] (show) -- (plays);
+  \draw[arr] (plays) -- (vp);
+  \draw[arr] (vp) -- node[yes, above] {No} (e2);
+  \draw[arr] (e2.north) |- (plays.west);
+  \draw[arr] (vp) -- node[yes, right] {Yes} (rate);
+  \draw[arr] (rate) -- (vr);
+  \draw[arr] (vr) -- node[yes, above] {No} (e3);
+  \draw[arr] (e3.north) |- (rate.west);
+  \draw[arr] (vr) -- node[yes, right] {Yes} (upd);
+  \draw[arr] (upd) -- (save);
+  \draw[arr] (save) -- (ok);
+  \draw[arr] (ok) -- (r);
+\end{tikzpicture}}
+\caption{Log listening activity. New plays are added to the existing play count.}
+\label{fig:log}
+\end{figure}
+
+% =====================================================================
+\clearpage
+\section{Features and Implementation}
+% =====================================================================
+
+\subsection{Add a new song (option 1)}
+
+The user enters a Song ID, title, artist, genre and playlist. The program suggests the next
+free ID (for example \code{S013} when \code{S001} to \code{S012} exist), rejects IDs that
+are already in use, and shows the list of playlists so the user can pick a valid one.
+If a song with the same title and artist already exists, ignoring capitals, the user is
+warned and asked whether to add it anyway. The new song is saved to \code{songs.txt} and a
+matching listening record with a play count of 0 and a rating of 0 is saved to
+\code{listening.txt}.
+
+\subsection{Update song details (option 2)}
+
+The user enters the Song ID and the program shows every stored detail of that song. For
+each of title, artist, genre and playlist, pressing Enter keeps the current value. The
+program then lists exactly which fields changed, from the old value to the new one, and
+asks for confirmation before saving. If nothing changed, nothing is written.
+
+\subsection{Delete a song (option 3)}
+
+The user enters the Song ID, sees the song's details and must confirm with \code{y} or
+\code{yes}. The song is removed from \code{songs.txt} and its listening record is removed
+from \code{listening.txt} in the same save, so no orphaned listening data is left behind.
+
+\subsection{Log listening activity (option 4)}
+
+The program shows the song's current play count and rating, then asks for the number of
+new plays (1 to 10\,000) and a rating from 1 to 5. The new plays are added to the existing
+count, the rating replaces the previous one, and the program confirms the change, for
+example ``Play count: 8 $\rightarrow$ 11. Rating: 5/5.''
+
+\subsection{Display playlist (option 5)}
+
+The user picks a playlist from the list shown. Its songs are sorted alphabetically by
+title, ignoring capitals so that ``apple'' sorts before ``Zebra''. They are printed in an
+aligned table with the artist, genre, play count and rating, followed by the playlist's
+total plays. Unrated songs show ``-'' instead of a rating of 0, and text too long for its
+column is shortened with ``...''.
+
+\begin{lstlisting}[language={}]
+  Night Vibes  |  Mood: Chill  |  3 song(s)
+
+  # | ID   | Title          | Artist | Genre | Plays | Rating
+  --+------+----------------+--------+-------+-------+-------
+  1 | S001 | Midnight Drive | Nova   | Pop   |    11 |    5/5
+  2 | S004 | Quiet Streets  | Mira   | Lo-fi |     4 |    4/5
+  3 | S007 | Starfall       | Orion  | Pop   |     6 |    3/5
+
+  Total plays in this playlist: 21
+\end{lstlisting}
+
+\subsection{Generate listening summary (option 6)}
+
+The summary is built by \code{build\_summary()} and contains:
+
+\begin{itemize}
+  \item an overview with the total number of songs, playlists and plays, and the average
+        rating of the rated songs;
+  \item a table of every playlist with its mood, number of songs and total plays;
+  \item the most-played song with its play count and rating, listing every song if
+        several share the top count;
+  \item the genre with the most plays and its share of all listening, followed by the
+        plays for every genre.
+\end{itemize}
+
+If no plays have been logged yet, the summary says so instead of naming a song or genre.
+
+\subsection{Export summary to file (option 7)}
+
+The same lines produced for option 6 are written to a text file in the \code{exports}
+folder. The default name is \code{summary.txt}; the user may type another name, and
+\code{.txt} is added if it is missing. Names containing characters that Windows does not
+allow in file names, or reserved Windows names such as \code{CON}, are rejected. If the
+file already exists, the user is asked before it is overwritten.
+
+\subsection{Additional options (8, 9 and 10) and exit (0)}
+
+\textbf{Add a new playlist} creates a playlist with a unique ID, a unique name and a mood.
+\textbf{View all songs} lists the whole library in ID order. \textbf{Check data integrity}
+re-reads the files from disk and runs the same checks as at start-up, which is useful
+after the files have been edited by hand. \textbf{Exit} (option 0) clears the screen,
+confirms that all changes are saved and ends the program normally. Because every change is
+saved as soon as it is made, nothing is lost when the program ends.
+
+% =====================================================================
+\section{Input Validation and Error Handling}
+% =====================================================================
+
+Every prompt in the program goes through a function in \code{inputs.py}. Each of these
+functions keeps asking until the input is valid, explains what was wrong, and never lets
+invalid data reach the \code{data} dictionary or the files.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Input} & \textbf{Rules enforced} \\
+\midrule
+Menu choice    & Must be one of 0--10; anything else shows an error under the redrawn menu. \\
+New ID         & 1--10 letters or digits, no spaces or symbols, not already in use; stored in upper case. \\
+Existing ID    & Must match a stored song or playlist; typing \code{?} lists all songs. \\
+Text fields    & 1--50 printable characters; extra spaces are removed. When updating, Enter keeps the current value. \\
+Genre          & Matched to an existing genre ignoring capitals, so ``k-pop'' is stored as the existing ``K-Pop''. \\
+New plays      & Whole number from 1 to 10\,000. \\
+Rating         & Whole number from 1 to 5. \\
+Yes/no answers & Only y, yes, n or no are accepted. \\
+Export name    & No \code{< > : " / \textbackslash{} | ? *}, not a reserved Windows name, at most 100 characters. \\
+\bottomrule
+\end{tabularx}
+\caption{Validation rules for each kind of input.}
+\end{table}
+
+A typical validation function is shown below. It catches the \code{ValueError} raised when
+the input is not a number, checks the range, and only returns once both checks pass.
+
+\begin{lstlisting}
+def ask_int_in_range(prompt, low, high):
+    """Ask for a whole number between low and high (inclusive)."""
+    while True:
+        raw = ask(prompt)
+        try:
+            number = int(raw)
+        except ValueError:
+            print_error(f"'{raw}' is not a whole number. "
+                        f"Please enter a number from {low} to {high}.")
+            continue
+        if low <= number <= high:
+            return number
+        print_error(f"Please enter a number from {low} to {high}.")
+\end{lstlisting}
+
+Errors outside the user's input are handled at three levels:
+
+\begin{enumerate}
+  \item \textbf{File errors.} Reading and writing are wrapped in \code{try}/\code{except}
+        blocks for \code{OSError}, \code{UnicodeDecodeError} and \code{csv.Error}. If a
+        save fails, for example because the file is open in another program, the user is
+        told and the change is kept in memory to be saved with the next change.
+  \item \textbf{Leaving an operation.} Typing \code{cancel}, pressing Ctrl+C, or reaching
+        the end of input during a feature is caught by the main loop, which reports that no
+        changes were made and returns to the menu (or exits cleanly at the end of input).
+  \item \textbf{Last-resort safety net.} The main loop catches any other unexpected
+        exception, reports it and confirms that the saved data was not affected, so the
+        program never stops with a Python traceback.
+\end{enumerate}
+
+\subsection{Data integrity check}
+
+At start-up, before any data is used, \code{integrity.py} checks every line of every data
+file. Harmless issues, such as a missing header row or a song with no listening record yet,
+are fixed automatically and listed as notices. Real problems are never fixed silently. They
+include an unreadable file, wrong columns, a line with the wrong number of values, invalid
+or duplicate IDs, a play count that is not a number, a rating outside 0--5, and records
+that point to a song or playlist that does not exist. Each problem is reported with its file
+and line number and the repair that would be made. The user then chooses either to back up
+the files to a time-stamped folder in \code{data/backups} and repair them, or to exit and
+leave the files exactly as they are.
+
+% =====================================================================
+\section{Implementation Challenges and Solutions}
+% =====================================================================
+
+\subsection{Song titles that contain commas}
+
+\textbf{Challenge.} Splitting each line on commas breaks as soon as a title or artist
+contains a comma: \emph{Hey, Soul Sister} would be read as two separate fields, and every
+column after it would be shifted.
+
+\textbf{Solution.} All files are read and written with Python's \code{csv} module, which
+automatically puts quotation marks around values that contain commas and reads them back
+correctly. Testing confirmed that the title \emph{Quiet, Streets} is saved as
+\code{"Quiet, Streets"} and reloaded as a single field.
+
+\subsection{Keeping the files safe during a save}
+
+\textbf{Challenge.} Opening a file in write mode empties it immediately. If the program
+crashed or the computer lost power while writing, the file would be left empty or half
+written, and the library would be lost.
+
+\textbf{Solution.} Each file is written to a temporary \code{.tmp} file first. Only when
+writing has finished is the temporary file swapped into place with \code{os.replace()},
+which happens in a single step. At any moment the real file is either the old complete
+version or the new complete version.
+
+\subsection{Damaged or hand-edited data files}
+
+\textbf{Challenge.} The data files are plain text, so they can be edited by hand or damaged.
+A single bad line, such as a play count of ``abc'', would crash a program that trusts its
+files when it tries to add new plays to it.
+
+\textbf{Solution.} The integrity check described in Section~5.1 validates every line before
+the data is used. In testing, a \code{listening.txt} containing an invalid play count, a
+rating of 9, a record for a song that does not exist and a line with missing values produced
+four clearly described problems with a proposed repair for each, and choosing not to repair
+left the file untouched.
+
+\subsection{Consistent validation across many prompts}
+
+\textbf{Challenge.} The program has more than twenty places where the user types something.
+Writing separate validation for each would be repetitive, and it would be easy to forget a
+check in one place.
+
+\textbf{Solution.} All prompts are handled by a small set of reusable functions in
+\code{inputs.py}, such as \code{ask\_text()}, \code{ask\_int\_in\_range()} and
+\code{ask\_existing\_song\_id()}. Each rule is written once and applies everywhere it is used.
+
+\subsection{Letting the user back out safely}
+
+\textbf{Challenge.} Adding or updating a song takes several prompts. A user who changes their
+mind half-way should be able to leave without being forced to finish, and without leaving
+half-entered data behind.
+
+\textbf{Solution.} Typing \code{cancel} at any prompt raises a custom
+\code{CancelOperation} exception, which the main loop catches. Because every feature changes
+the data only after its last prompt has been answered, cancelling at any point leaves the
+library exactly as it was.
+
+\subsection{Inconsistent capitalisation}
+
+\textbf{Challenge.} Users type the same thing in different ways. If ``K-Pop'' and ``k-pop''
+were treated as different genres, the summary would split their plays and could name the
+wrong top genre. Sorting with capitals would also place ``Zebra'' before ``apple''.
+
+\textbf{Solution.} IDs are stored in upper case. A new genre that matches an existing one
+ignoring capitals reuses the existing spelling. Duplicate song and playlist names are
+detected ignoring capitals, and playlist tables are sorted with \code{str.casefold()}.
+
+\subsection{Ties in the summary}
+
+\textbf{Challenge.} When two songs share the highest play count, choosing one of them would
+be arbitrary and misleading.
+
+\textbf{Solution.} The summary finds the highest play count first and then lists every song
+that has it. The top genre is handled the same way, with tied genres joined by ``\&''.
+
+\subsection{A cluttered, scrolling screen}
+
+\textbf{Challenge.} In a terminal, every menu and result scrolls up and piles on top of the
+previous one, which makes the program hard to follow.
+
+\textbf{Solution.} Each screen is cleared and redrawn in place using ANSI escape codes.
+On Windows these codes have to be switched on first, which the program does at start-up.
+Screen clearing is used only when the program runs in a real terminal; in IDLE, an IDE's
+run window or with redirected input it falls back to normal scrolling output, so no stray
+control characters appear. Error messages are shown under the redrawn menu so that clearing
+the screen never hides them.
+
+% =====================================================================
+\clearpage
+\section{Testing}
+% =====================================================================
+
+The program was tested by running it with scripted input on a fresh copy of the project,
+starting from empty data files, and then by deliberately corrupting a data file. After each
+test the contents of the data files were inspected directly. All tests passed and the
+program never stopped with a Python error.
+
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.6cm} >{\raggedright\arraybackslash}p{4.2cm} >{\raggedright\arraybackslash}p{3.9cm} >{\raggedright\arraybackslash}p{6.0cm}@{}}
+\toprule
+\textbf{No.} & \textbf{Test} & \textbf{Input} & \textbf{Result} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+1  & Invalid menu choice & \code{99}, then empty input & Error shown under the menu; menu redrawn. \\
+2  & Add song with no playlists & Option 1 on an empty library & Message asks the user to add a playlist first. \\
+3  & Duplicate playlist ID & \code{p01} when P01 exists & Rejected as already in use; next free ID P02 suggested. \\
+4  & Duplicate playlist name & \code{night vibes} when ``Night Vibes'' exists & Rejected; name asked again. \\
+5  & Unknown playlist for a song & \code{P09} & Rejected; playlist ID asked again. \\
+6  & Duplicate Song ID & \code{s001} when S001 exists & Rejected; next free ID S002 suggested. \\
+7  & Title containing a comma & \code{Quiet, Streets} & Saved as \code{"Quiet, Streets"} and reloaded correctly. \\
+8  & Same song, different capitals & \code{midnight drive} by \code{NOVA} & Warning shown; answering \code{n} cancelled with no change. \\
+9  & Unknown Song ID, list songs & \code{S999}, then \code{?} & Error shown, then the full song list. \\
+10 & Invalid plays & \code{x}, then \code{0} & Both rejected with an explanation. \\
+11 & Invalid rating & \code{7} & Rejected; asked again. \\
+12 & Plays accumulate & 3 plays on a song with 0 & Play count changed from 0 to 3; rating 4/5 saved. \\
+13 & Alphabetical display & Titles ``Zebra Song'', ``apple tune'', ``Quiet, Streets'' & Shown in the order: apple tune; Quiet, Streets; Zebra Song. \\
+14 & Export to an existing file & Default name twice & Second export asked before overwriting. \\
+15 & Update with Enter to keep & New artist and playlist only & Only the two changed fields listed and saved. \\
+16 & Delete, invalid then no & \code{maybe}, then \code{n} & Answer asked again; deletion cancelled. \\
+17 & Delete confirmed & \code{y} & Song and its listening record both removed. \\
+18 & Summary after changes & Option 6 after the delete & Counts, most-played song and top genre all updated. \\
+19 & Cancel part-way & \code{cancel} at the title prompt & ``Operation cancelled. No changes were made.'' \\
+20 & Input ends mid-prompt & End of input while adding & Program exited cleanly with the goodbye message. \\
+21 & Corrupted data file & Bad play count, rating 9, unknown song, short line & Four problems listed with repairs; files left unchanged when repair was declined. \\
+\end{longtable}
+}
+
+% =====================================================================
+\section{Strengths and Limitations}
+% =====================================================================
+
+\subsection{Strengths}
+
+\begin{itemize}
+  \item \textbf{Robust.} Every input is validated, and the program handled every invalid,
+        unexpected and missing input in testing without crashing.
+  \item \textbf{Safe with data.} Changes are saved immediately, saves cannot leave a
+        half-written file, damaged files are detected before use, and files are backed up
+        before any repair.
+  \item \textbf{Easy to use.} The program suggests the next free ID, lists valid choices,
+        lets the user keep current values with Enter, asks before deleting or overwriting,
+        and accepts \code{cancel} at any prompt.
+  \item \textbf{Readable storage.} The data files are ordinary CSV text with a header row
+        and can be opened in any text editor or spreadsheet.
+  \item \textbf{Modular code.} Each module has one responsibility, so a feature can be
+        understood, tested and changed on its own.
+  \item \textbf{No installation.} Only the Python standard library is used, and the program
+        works from any folder it is launched from.
+\end{itemize}
+
+\subsection{Limitations}
+
+\begin{itemize}
+  \item Each song belongs to exactly one playlist, following the data format in the project
+        brief; a song cannot appear in several playlists at once.
+  \item Playlists can be added but not renamed or deleted from within the program.
+  \item Only the latest rating is kept, and a rating must be given each time plays are
+        logged. There is no record of \emph{when} plays happened, so the program cannot
+        produce a summary for a particular month or year.
+  \item All three files are rewritten on every save. This is fast for a personal library of
+        hundreds or thousands of songs but would become slow for very large libraries.
+  \item The program is designed for one user at a time. If two copies run at once, the one
+        that saves last overwrites the other's changes.
+  \item The interface is text only, and long titles are shortened to fit table columns.
+\end{itemize}
+
+% =====================================================================
+\section{Future Improvements}
+% =====================================================================
+
+\begin{itemize}
+  \item \textbf{Playlist management:} rename and delete playlists, moving their songs to
+        another playlist when one is deleted.
+  \item \textbf{Songs in several playlists:} store playlist membership in its own file so
+        one song can belong to many playlists.
+  \item \textbf{Listening history:} record the date of each listening session, enabling a
+        yearly ``Wrapped''-style summary, monthly trends and most-played artists.
+  \item \textbf{Optional ratings:} allow plays to be logged without changing the rating, and
+        keep an average of all ratings given.
+  \item \textbf{Search and sorting:} find songs by title, artist or genre, and sort playlists
+        by play count or rating as well as by title.
+  \item \textbf{Automated tests:} add unit tests with Python's \code{unittest} module so that
+        every feature is checked automatically after each change.
+  \item \textbf{Scalable storage:} move to SQLite, which is included with Python, if the
+        library grows large or several users need access.
+  \item \textbf{Graphical interface:} add a simple window-based interface with Tkinter on top
+        of the existing modules, which already separate the logic from the display.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusion}
+% =====================================================================
+
+The Music Playlist Manager meets all of the functional requirements of the project brief.
+Songs can be added, updated and deleted; listening activity is logged with plays that
+accumulate and ratings from 1 to 5; playlists are displayed alphabetically in formatted
+tables; and a listening summary can be shown on screen or exported to a text file. The
+program demonstrates the required programming techniques: a command-line interface, input
+and output functions, file handling for persistent storage, conditional statements and
+loops, and functions organised into modules.
+
+Beyond the requirements, the program puts particular weight on reliability. Every input is
+validated, files are written safely, damaged data is detected before use, and testing with
+invalid and unexpected input produced no crashes. The modular structure leaves a clear path
+for the improvements listed in Section~9.
+
+\end{document}

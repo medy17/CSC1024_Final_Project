@@ -6,3 +6,9 @@ __pycache__/
 exports/
 # App data (created automatically on first run)
 data/
+
+# LaTeX build files
+report/*.aux
+report/*.log
+report/*.toc
+report/*.out

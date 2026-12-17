@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!--
+  Port of silkchat's OG artboard (src/components/og-capture-gallery.tsx,
+  src/components/line-waves.tsx, src/styles/og-demo.css) for 16:9 slide backgrounds.
+  Query params:
+    mode=dark|light   light = inverted, faded lines on the Vercel background
+    flip=1            mirror horizontally
+    t=<seconds>       frozen shader time (picks the wave shape)
+    rot=<deg>         LineWaves rotation (default -38)
+    fold=0            drop the dark fold that hides the top-left
+    opacity=<0..1>    line opacity in light mode
+-->
+<style>
+  html, body { margin: 0; background: transparent; }
+  .board {
+    position: relative; width: 1200px; height: 675px; overflow: hidden; isolation: isolate;
+    background: #09090b;
+  }
+  .ambient {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 78% 76%, rgb(117 117 126 / 16%), transparent 38%),
+                radial-gradient(ellipse at 5% 8%, rgb(97 97 104 / 13%), transparent 33%), #09090b;
+  }
+  .silk {
+    position: absolute; z-index: 1; inset: -20% -14% -27%;
+    transform: scale(1.1) rotate(-2deg); opacity: 0.96;
+  }
+  .silk canvas { width: 100%; height: 100%; display: block; filter: contrast(1.08); }
+  .fold {
+    position: absolute; z-index: 2; top: -160%; left: -165%; width: 290%; height: 240%;
+    border-radius: 50%; background: #09090b;
+    box-shadow: 0 14px 22px rgb(9 9 11 / 98%), 0 32px 44px rgb(9 9 11 / 78%), 0 58px 72px rgb(9 9 11 / 38%);
+  }
+  .grain {
+    position: absolute; z-index: 5; inset: 0; opacity: 0.2; mix-blend-mode: soft-light;
+    background-image:
+      repeating-radial-gradient(circle at 17% 23%, rgb(255 255 255 / 5%) 0 0.45px, transparent 0.6px 3px),
+      repeating-radial-gradient(circle at 71% 63%, rgb(255 255 255 / 4%) 0 0.4px, transparent 0.55px 4px);
+    background-size: 7px 7px, 11px 11px;
+  }
+  .flip { transform: scaleX(-1); }
+
+  /* Light: the same composition, inverted onto #FCFCFC and faded. */
+  .light { background: #fcfcfc; }
+  .light .ambient { display: none; }
+  .light .fold { background: #fcfcfc; box-shadow: 0 14px 22px rgb(252 252 252 / 98%), 0 32px 44px rgb(252 252 252 / 78%), 0 58px 72px rgb(252 252 252 / 38%); }
+  .light .grain { display: none; }
+  .light .silk canvas { filter: contrast(1.08) invert(1); }
+</style>
+</head>
+<body>
+<div class="board" id="board">
+  <div class="ambient"></div>
+  <div class="silk" id="silk"></div>
+  <div class="fold" id="fold"></div>
+  <span class="grain"></span>
+</div>
+<script>
+const q = new URLSearchParams(location.search);
+const mode = q.get("mode") || "dark";
+const board = document.getElementById("board");
+if (mode === "light") {
+  board.classList.add("light");
+  document.getElementById("silk").style.opacity = q.get("opacity") || "0.16";
+}
+if (q.get("flip") === "1") board.classList.add("flip");
+if (q.get("fold") === "0") document.getElementById("fold").remove();
+
+const P = {
+  speed: 0.16, inner: 25, outer: 31, warp: 1.35,
+  rotation: Number(q.get("rot") ?? -38), edgeFade: 0.24, cycle: 0.35, brightness: 0.18,
+  c1: [0xb7, 0xb7, 0xbd], c2: [0x76, 0x76, 0x7d], c3: [0xd0, 0xd0, 0xd4],
+  time: Number(q.get("t") ?? 8)
+};
+
+const vs = `attribute vec2 position; void main(){ gl_Position = vec4(position,0,1); }`;
+const fs = `
+precision highp float;
+uniform float uTime; uniform vec3 uResolution; uniform float uSpeed; uniform float uInnerLines;
+uniform float uOuterLines; uniform float uWarpIntensity; uniform float uRotation; uniform float uEdgeFadeWidth;
+uniform float uColorCycleSpeed; uniform float uBrightness; uniform vec3 uColor1; uniform vec3 uColor2; uniform vec3 uColor3;
+#define HALF_PI 1.5707963
+float hashF(float n){ return fract(sin(n*127.1)*43758.5453123); }
+float smoothNoise(float x){ float i=floor(x); float f=fract(x); float u=f*f*(3.0-2.0*f); return mix(hashF(i),hashF(i+1.0),u); }
+float displaceA(float c,float t){ float r=sin(c*2.123)*0.2; r+=sin(c*3.234+t*4.345)*0.1; r+=sin(c*0.589+t*0.934)*0.5; return r; }
+float displaceB(float c,float t){ float r=sin(c*1.345)*0.3; r+=sin(c*2.734+t*3.345)*0.2; r+=sin(c*0.189+t*0.934)*0.3; return r; }
+vec2 rotate2D(vec2 p,float a){ float c=cos(a); float s=sin(a); return vec2(p.x*c-p.y*s,p.x*s+p.y*c); }
+void main(){
+  vec2 coords = gl_FragCoord.xy / uResolution.xy;
+  coords = rotate2D(coords*2.0-1.0, uRotation);
+  float halfT = uTime*uSpeed*0.5; float fullT = uTime*uSpeed;
+  vec2 fieldA = vec2(coords.x + displaceA(coords.y,halfT)*uWarpIntensity, coords.y - displaceA(coords.x*cos(fullT)*1.235,halfT)*uWarpIntensity);
+  vec2 fieldB = vec2(coords.x + displaceB(coords.y,halfT)*uWarpIntensity, coords.y - displaceB(coords.x*sin(fullT)*1.235,halfT)*uWarpIntensity);
+  vec2 blended = mix(fieldA, fieldB, mix(fieldA, fieldB, 0.5));
+  float fadeTop = smoothstep(uEdgeFadeWidth, uEdgeFadeWidth+0.4, blended.y);
+  float fadeBottom = smoothstep(-uEdgeFadeWidth, -(uEdgeFadeWidth+0.4), blended.y);
+  float vMask = 1.0 - max(fadeTop, fadeBottom);
+  float tileCount = mix(uOuterLines, uInnerLines, vMask);
+  float scaledY = blended.y*tileCount;
+  float nY = smoothNoise(abs(scaledY));
+  float ridge = pow(step(abs(nY-blended.x)*2.0, HALF_PI)*cos(2.0*(nY-blended.x)), 5.0);
+  float lines = 0.0;
+  for (float i=1.0; i<3.0; i+=1.0) { lines += pow(max(fract(scaledY), fract(-scaledY)), i*2.0); }
+  float pattern = vMask*lines;
+  float cycleT = fullT*uColorCycleSpeed;
+  float r = (pattern + lines*ridge)*(cos(blended.y + cycleT*0.234)*0.5+1.0);
+  float g = (pattern + vMask*ridge)*(sin(blended.x + cycleT*1.745)*0.5+1.0);
+  float b = (pattern + lines*ridge)*(cos(blended.x + cycleT*0.534)*0.5+1.0);
+  vec3 col = (r*uColor1 + g*uColor2 + b*uColor3)*uBrightness;
+  gl_FragColor = vec4(col, clamp(length(col),0.0,1.0));
+}`;
+
+const silk = document.getElementById("silk");
+const canvas = document.createElement("canvas");
+silk.appendChild(canvas);
+const dpr = window.devicePixelRatio || 1;
+canvas.width = Math.round(silk.offsetWidth * dpr);
+canvas.height = Math.round(silk.offsetHeight * dpr);
+const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+gl.linkProgram(prog); gl.useProgram(prog);
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, "position");
+gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const u = (n) => gl.getUniformLocation(prog, n);
+gl.uniform1f(u("uTime"), P.time);
+gl.uniform3f(u("uResolution"), canvas.width, canvas.height, canvas.width / canvas.height);
+gl.uniform1f(u("uSpeed"), P.speed); gl.uniform1f(u("uInnerLines"), P.inner); gl.uniform1f(u("uOuterLines"), P.outer);
+gl.uniform1f(u("uWarpIntensity"), P.warp); gl.uniform1f(u("uRotation"), P.rotation * Math.PI / 180);
+gl.uniform1f(u("uEdgeFadeWidth"), P.edgeFade); gl.uniform1f(u("uColorCycleSpeed"), P.cycle);
+gl.uniform1f(u("uBrightness"), P.brightness);
+gl.uniform3f(u("uColor1"), ...P.c1.map(v => v / 255));
+gl.uniform3f(u("uColor2"), ...P.c2.map(v => v / 255));
+gl.uniform3f(u("uColor3"), ...P.c3.map(v => v / 255));
+gl.viewport(0, 0, canvas.width, canvas.height);
+gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+gl.drawArrays(gl.TRIANGLES, 0, 3);
+document.title = "ready";
+</script>
+</body>
+</html>
